@@ -1,0 +1,28 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# the official dataset is never part of this repo (point ORCHESTRATE_DATASET_DIR at your own clone)
+dataset/
+
+# run outputs: derived from dataset text, so kept out of version control
+output.csv
+model_outputs/
+traces/
+experiments/plan_first/
+evaluation/evaluation.md
+evaluation/usage_report.md
+evaluation/judge_results.json
+*.zip
+
+# python / tooling
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vscode/
+.idea/

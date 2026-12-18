@@ -1,0 +1,33 @@
+[project]
+name = "campaign-agent"
+version = "0.1.0"
+description = "A tool-using LLM agent that allocates small ad budgets from evidence, with guardrails and a deterministic fallback."
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 200
+target-version = "py311"
+extend-exclude = [".venv", "model_outputs", "traces"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",   # long lines: prompts, regexes and message strings are kept on one line on purpose
+    "E701", "E702", "E731",
+    "E741",   # `l` for a limit row in short comprehensions
+    "B905",   # zip() without strict=: lengths are equal by construction where it is used
+    "B007",   # unused loop variables in tuple unpacking
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B011", "E402", "F811", "F401"]   # fixtures are imported from sibling test modules; sys.path is set first
+
+[tool.mypy]
+python_version = "3.11"
+files = ["campaign_agent", "main.py"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+no_implicit_optional = true

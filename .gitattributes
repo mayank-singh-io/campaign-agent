@@ -1,0 +1,6 @@
+# Keep text files LF on every platform (the frozen prompt hash and the CSV contract depend on it).
+*.md text eol=lf
+*.py text eol=lf
+*.csv text eol=lf
+*.yml text eol=lf
+prompts/** text eol=lf

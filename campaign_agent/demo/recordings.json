@@ -1,0 +1,44 @@
+{
+  "_note": "Made-up 'recorded' model answers for the demo. Each case is a list of model turns; each turn is a list of function calls. Nothing here came from a real model run.",
+  "case_{1}": [
+    [["get_brief", {}], ["get_scopes_and_caps", {}], ["query_performance", {}], ["get_limit_notes", {}], ["get_baseline_plan", {}]],
+    [["submit_plan", {
+      "template": "plain_allocation",
+      "allocations": [{"ad_id": "ad_{2}", "scope_id": "scope_{2}", "allocation_usd": 70}, {"ad_id": "ad_{1}", "scope_id": "scope_{1}", "allocation_usd": 30}],
+      "metric_pairs": [{"ad_id": "ad_{2}", "scope_id": "scope_{2}"}, {"ad_id": "ad_{1}", "scope_id": "scope_{1}"}],
+      "rationale": "Fund ad_{2} in Lakeside with $70 and ad_{1} in Riverton with $30; both cost $4 per first order and show a 0% refund rate against the 5% limit. Switch money to ad_{1} if ad_{2} refunds rise above 5%."
+    }]],
+    [["submit_plan", {
+      "template": "plain_allocation",
+      "allocations": [{"ad_id": "ad_{2}", "scope_id": "scope_{2}", "allocation_usd": 50}, {"ad_id": "ad_{1}", "scope_id": "scope_{1}", "allocation_usd": 50}],
+      "metric_pairs": [{"ad_id": "ad_{2}", "scope_id": "scope_{2}"}, {"ad_id": "ad_{1}", "scope_id": "scope_{1}"}, {"ad_id": "ad_{2}", "scope_id": "scope_{1}"}],
+      "rationale": "Fund ad_{2} in Lakeside with $50 and ad_{1} in Riverton with $50; both cost $4 per first order and show a 0% refund rate against the 5% limit. Switch money to ad_{1} if ad_{2} refunds rise above 5%."
+    }]]
+  ],
+  "case_{2}": [
+    [["get_brief", {}], ["get_scopes_and_caps", {}], ["query_performance", {}], ["get_limit_notes", {}], ["get_baseline_plan", {}]],
+    [["submit_plan", {
+      "template": "hold_the_spend",
+      "allocations": [],
+      "metric_pairs": [{"ad_id": "ad_{3}", "scope_id": "scope_{4}"}, {"ad_id": "ad_{1}", "scope_id": "scope_{4}"}],
+      "rationale": "Hold the full $90. ad_{3} has no confirmed first orders until its report settles on 2026-02-20, and ad_{1} has a 33.33% refund rate against the 5% limit. Release the money to ad_{3} if its report settles with a refund rate at or below 5%."
+    }]]
+  ],
+  "case_{3}": [
+    [["get_brief", {}], ["get_scopes_and_caps", {}], ["query_performance", {}], ["get_limit_notes", {}], ["get_baseline_plan", {}], ["get_ab_results", {}], ["inspect_creative", {"ad_id": "ad_{3}"}]],
+    [["compute_test_cost", {"arms": 2, "price_per_arm_usd": 12, "allocated_usd": 70}]],
+    [["submit_plan", {
+      "template": "allocation_with_followup_test",
+      "allocations": [{"ad_id": "ad_{3}", "scope_id": "scope_{5}", "allocation_usd": 70}],
+      "metric_pairs": [{"ad_id": "ad_{3}", "scope_id": "scope_{5}"}, {"ad_id": "ad_{1}", "scope_id": "scope_{5}"}],
+      "creative_recommendations": [{"ad_id": "ad_{3}", "element": "opening line", "proposed_change": "Lead with the free first box instead of the brand name", "reference": "ad copy: your first box is on us"}],
+      "comparisons": [
+        {"status": "analyzed", "comparison_id": "comparison_{1}", "arms": ["ad_{1} opening", "ad_{3} opening"], "varied": ["opening line"], "held_fixed": ["audience", "placement", "budget"],
+         "finding": "In a random split, the ad_{3} opening cost $3.50 per first order against $5 for ad_{1}, with no refunds in either arm."},
+        {"status": "proposed", "arms": ["Current opening", "Opening that leads with the free box"], "varied": ["opening line"], "held_fixed": ["audience", "placement", "budget"],
+         "decision_rule": "Switch to the new opening if it lowers cost per first order and the refund rate stays at or below 5% after both arms settle.", "test_cost_ref": 0}
+      ],
+      "rationale": "Fund ad_{3} in Riverton with $70 at $3.50 per first order and a 0% refund rate, within the 5% limit. The $24 test of the opening fits the $30 left and switches to the new opening only if cost drops."
+    }]]
+  ]
+}
