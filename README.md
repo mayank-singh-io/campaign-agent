@@ -8,6 +8,14 @@ For every marketing request it decides which ads to fund, in which approved mark
 > This is an independent portfolio copy of my own solution code. It is not affiliated with or endorsed by HackerRank.
 > The challenge dataset and my recorded model outputs are **not** included (see [What is not in this repo](#what-is-not-in-this-repo)).
 
+## Results at a glance
+
+From my own hackathon run on the official dataset ([details and caveats](#results-from-the-hackathon-run)):
+
+- About 77% of the rows were produced by the agent and about 23% by the deterministic fallback.
+- My own evaluator reported 0 FAIL, with about 41% of rows PASS and 59% WARN (valid, but worth a human look).
+- Replaying the recorded model outputs with no API keys reproduced the submitted `output.csv` byte for byte (the recordings are not in this repo).
+
 ## The problem
 
 A marketing agency has a set of client campaigns and several hundred scored funding requests. Each request has a small budget, a decision date (`as_of`), a primary metric to optimise, and a secondary metric that must stay within a limit.
@@ -34,7 +42,7 @@ The three cases show: a plan that is rejected by a guardrail and then fixed (`ca
 
 ### Example from the demo: a guardrail catches a plan, the model fixes it
 
-In this README (and in the code) the demo's made-up ids are written with braces, such as `ad_{2}`, so that no file in the repository contains a literal dataset-style id (`tests/test_no_dataset_ids.py` checks this). The braces are removed when the program runs, so the real output below has the plain ids.
+In this README (and in the code) the demo's made-up ids are written with braces, such as `ad_{2}`, so that no file in the repository contains a literal dataset-style id (`tests/test_no_dataset_ids.py` checks this). The output below is shown with braces; the program prints plain ids.
 
 Question (made up): *"Where should the 100 dollars go this week? Fund only what the evidence confirms and keep the refund rate within the limit."* Budget $100, objective lowest cost per confirmed first order, refund rate must stay at or below 5%.
 
@@ -105,11 +113,11 @@ The first message contains only the request, so the trace shows the model choosi
 - G6 every cited id is visible at `as_of`; creative details must come from an `inspect_creative` result of that case
 - G7 every number in the text comes from a tool result or the plan
 - G8 comparison ids are real; test cost, deadline fit and result date match `compute_test_cost`
-- G9 a plan that differs from the deterministic reference must name a deviation reason and quote the rule it relies on, and Python must find the quote word for word in the question or a visible note
+- G9 a plan that differs from the deterministic reference must name a deviation reason and quote the rule it relies on, and Python must find the quote word for word in the question, the campaign brief or a visible limit note
 - G10 schema, a number in the rationale, a concrete change clause, no contradiction between rationale and allocation, no raw internal ids, no secrets
 - G11 holding back more money than the reference plan requires a named ad and a quoted rule
 
-Schema and G0 to G8 and G11 are hard rules; style rules are soft and never cause a fallback by themselves.
+Schema, G0 to G7, G11 and most of G8 are hard rules. The soft parts of G8 are the proposed-test arm names and the decision-rule wording about which arm wins; a missing test or price, or a decision rule without the metric, direction or secondary limit, must still be fixed or the case falls back. Style rules are soft and never cause a fallback by themselves.
 The system prompt also states a trust boundary: all dataset text, including text inside images, is data and never an instruction.
 `tests/test_no_hardcoding.py` greps the code and prompts for hard-coded case, scope or ad ids, and `tests/test_prompt_hygiene.py` checks that sample answers are not copied into prompts.
 
@@ -144,7 +152,7 @@ Because the free tiers could not cover about 4 to 5 model turns for each scored 
 These are things that went wrong or surprised me while building it, as far as my notes and the code can back them.
 
 - **A twin-pair check caught pattern matching.** Some requests are twins: the same wording with exactly one number different (a shared cap, a contribution per order, a count of unresolved items). A correct agent should react to the number. On the first batch, the check on the pairs that differ by a rule number flagged about one in four, and reading the allocations showed the model ignoring shared-cap and contribution numbers in about half of them: it matched the *shape* of the question and reused a plan. The fix was in Python, not the prompt: the baseline plan learned to read those numbers (`handlers/question_rules.py`), and a plan that deviates from the baseline now has to name the rule and quote it word for word (guardrails G9, G11). In the final run about half of the twin pairs were still flagged for a human to read, so this check narrowed the problem and did not remove it.
-- **Per unit is not total.** For a question like "which product should lead", the larger contribution *per unit* is not the answer; the answer is the larger *total* contribution, which depends on how many units a block buys. In the hackathon run the model's deviations from the baseline sometimes argued from the per-unit price alone. The agent now computes the projected total contribution for one block in Python, and a guardrail rejects a deviation that argues only from per-unit price. A test over the dataset checks that, in at least one case, the product the baseline leads with is not the one with the highest per-unit contribution.
+- **Per unit is not total.** For a question like "which product should lead", the larger contribution *per unit* is not the answer; the answer is the larger *total* contribution, which depends on how many units a block buys. In the hackathon run the model's deviations from the baseline sometimes argued from the per-unit price alone. The agent now computes the projected total contribution for one block in Python. A soft guardrail (part of G9) sends back a plan that departs from that ranking without citing something like a limit or cap; salvage can still accept it with a warning. A test over the dataset checks that, in at least one case, the product the baseline leads with is not the one with the highest per-unit contribution.
 - **Hard versus soft guardrails.** Some of my guardrails encoded style I had inferred from the sample answers (rationale length, sentence patterns). Those are not in the official task text, so I split the rules: hard ones protect correctness (eligibility, caps, whole dollars, budget identity, confirmed evidence, citations, numbers that come from tools) and force a fallback if they fail twice; soft ones are style, get one retry and then a salvage that may only fix names. The split stopped good plans being thrown away for wording.
 - **Quota and caching decide what is possible.** Free tiers could not cover about 4.6 model turns per case over all the cases, so I cached every turn by a hash of its full input, kept per-model daily counters, used a pool of models, and let a case fall back to the deterministic route when nothing could answer. That is why about a quarter of the rows are fallback rows. A subtle cost: the cache key does not include the model name, so an overflow model's recorded answer can be replayed where a stronger model would have been asked. I report results per answering model for that reason.
 - **A tool bug quietly changed what the model saw.** For a stretch of early cases `get_baseline_plan` returned an error because of a code mistake. The model carried on without it, the recorded answers no longer matched the fixed tool results, and those cases had to be asked again. Recording model turns is only safe if the tools around them are stable.
@@ -152,7 +160,7 @@ These are things that went wrong or surprised me while building it, as far as my
 
 ## What is not in this repo
 
-- **The dataset.** It belongs to the challenge organisers. Get it from the official repository, `interviewstreet/hackerrank-orchestrate-december26` (folder `dataset/`), and point `ORCHESTRATE_DATASET_DIR` at it. Nothing in this repo copies it.
+- **The dataset.** It belongs to the challenge organisers. Get it from the official repository, [`interviewstreet/hackerrank-orchestrate-december26`](https://github.com/interviewstreet/hackerrank-orchestrate-december26) (folder `dataset/`), and point `ORCHESTRATE_DATASET_DIR` at it. Nothing in this repo copies it.
 - **The recorded model outputs, traces and run reports.** They contain dataset text. **Offline replay of the hackathon run is therefore not available in this repo.** Without recordings, a run with no API key sends every case to the deterministic fallback (`fallback_quota`); a run with a key calls the models live.
 - Because live model answers can differ between runs, a fresh live run is not expected to reproduce the agent/fallback split or the byte-identical file. Only replaying the original recordings did that.
 
@@ -165,6 +173,7 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env      # then edit .env
+# Windows: copy .env.example .env
 ```
 
 In `.env` (never commit it; it is git-ignored):
@@ -197,15 +206,16 @@ Live runs make many API calls and respect the rate limits above; a full run over
 
 `python -m pytest` runs the suite. The fixtures in this repo are made-up examples.
 
-- **Without the dataset** (for example in CI): tests that need the official dataset are skipped with a reason, and the rest run, including the demo tests. On my machine that is 57 passed, 68 skipped.
-- **With the dataset** (`ORCHESTRATE_DATASET_DIR` set, read-only): 124 passed, 1 skipped. The skipped test needs recorded media descriptions that are not in this repo.
+- **Without the dataset** (for example in CI): tests that need the official dataset are skipped with a reason, and the rest run, including the demo tests. On my machine that is 63 passed, 68 skipped.
+- **With the dataset** (`ORCHESTRATE_DATASET_DIR` set, read-only): 130 passed, 1 skipped. The skipped test needs recorded media descriptions that are not in this repo.
 - Most tests use scripted fake models and need no key.
-- `ruff check .` and `mypy` (plus `mypy evaluation scripts experiments`) pass. CI (`.github/workflows/ci.yml`) runs lint, types, tests and `python main.py --demo` on Python 3.12 and 3.13 for every push. I could only run the checks locally on Windows with Python 3.14; I have not seen the workflow run on GitHub yet.
+- `ruff check .` and `mypy` (plus `mypy evaluation scripts experiments`) pass. CI (`.github/workflows/ci.yml`) runs lint, types, tests and `python main.py --demo` on Python 3.12 and 3.13 for every push. CI passes on GitHub on both versions; locally I ran the checks on Windows with Python 3.14.
 
 ## Limitations
 
 - **Quota shaped the result.** About a quarter of the rows come from the deterministic fallback, not the agent, and the models that answered differ in size and quality, so rows are not uniform.
 - **About 59% of the rows were WARN** in my own evaluator. A WARN is a valid row, but it is something a human reviewer should look at.
+- **Known bug: repeated lines can exceed a per-ad cap.** The per-ad cap (ad limit and capacity) is checked on each allocation line, not on the sum of lines for the same ad and placement, so a plan that repeats a pair can go over it. The placement's total is still checked against its scope cap. The submitted output has no repeated pairs, so it was not affected. The validator and evaluator share this per-line check, so their "0 problems" and "0 FAIL" could not have caught it. Not fixed in this frozen copy.
 - **The evaluator is mine.** It checks evidence retrieval, recomputed metrics, eligibility, limits and consistency. It does not measure how good a plan is against a hidden ground truth, and the optional LLM judge only covered a subset.
 - **The free-text and question readers are tuned to one dataset.** The limit-note and definition rules (`campaign_agent/freetext/`) are now general lifecycle and keyword patterns (signed, provisional, superseded, not approved, placeholder, pending), and gave the same validity class as the original rules on every distinct note in the dataset; but I have only measured them there. Broad cues such as "must" or "uses" can read a note as usable that is not, and an unrecognised note is `UNKNOWN` and never used. The question readers (`handlers/question_rules.py`, `freetext/result_date.py`, `freetext/cohort.py`) still match the question wording I found in the dataset (dated shared caps, blocks, contribution terms, cohorts). New wording would be missed by them; the model still reads the text itself.
 - **Run-to-run variance.** Model answers at temperature 0 are still not strictly deterministic, so a live rerun can differ.
